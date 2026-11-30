@@ -1,5 +1,11 @@
 # 开发说明
 
+## 缺少 /tmp/images 的机身显示中文所需字体（2026-11-30）
+
+官方 2.01 的 `fontlist.dat` 把所有字体放在只读 `/usr`，只有 `FONT_S_CHINESE`、`FONT_T_CHINESE` 指向可写 FAT 工作分区 `nflasha10` 上的 `/tmp/images/MYingHeiC-{GB18030,Big5}-SJ_wIcon.ltt`。libObj 在文字首次需要时才加载字体，`TextRM_loadFont` 失败会触发 `TextRM_ErrNone == err` 断言钩子，程序重启。语言菜单用各语言自己的字体显示名称，所以中文行一滚进屏幕就重启。服务插件 `libsencore.so` 可以删除 `/tmp/images` 下全部字体；Sony 更新程序每次更新都会写入 `0800_appli/tmp/images`（GB18030、Big5 和 `Sony_DI_Icons.ttf`，由 `appli.sum` 校验），不按区域过滤。对一台从未卡刷过的日版 `CX89700_J1`（2.01）只读检查：35 个语言标志全开（PMCA“解锁全部语言”），`/tmp/images` 三个文件都不存在。
+
+`chinese_fonts.py`（`inspect`/`restore`/`remove`）从用户自己的 BODYDATA.DAT 取出这三个文件（`desktopapp/regionfonts.py`），经 `resourceworker` 的 `fonts` 类（`resource_files.c` 的 `RESOURCE_TMP` 构建）写入。每次请求都重新核对 `/tmp` 为可写 `nflasha10`、`/usr` 保持只读（从不 remount）、`/tmp/images` 不是符号链接，需要时创建目录，然后按 1 MiB 分块写暂存文件，整体 SHA-256 一致才发布，并逐个读回。已有内容不同的文件不会被覆盖。`remove` 只撤销同一机身上有记录的 restore，界面语言为中文时拒绝执行。程序、设置和语言标志都不改动。离线原生模拟和真实 2.01 来源提取已通过；实机写入和中文显示尚未验收。选中文之前先滚动确认中文行能显示。
+
 ## 3.11 custom-look migration (2026-11-24)
 
 固定外观迁移在覆盖旧适配器代码前恢复原厂 Gamma 记录读取及两处调用；旧式 native_photo 和完整记录来源都读取固定区内预先生成的曲线。发布回归覆盖不选外观、空白六槽、默认六款、旧式自选、混合类型和单槽，并交叉原厂、电子、机械及双选音效，检查原厂 Gamma 指令和实际记录指针。离线与包内测试不代表实机冷启动验收。
@@ -470,6 +476,7 @@ Guest 控制通道需要 Unix socket，可用存放在 E 盘的 ext4 映像提�
 | --- | --- | --- |
 | 语音指南空间 | 新一键任务固定执行 `voice_cleanup`：禁用并置灰原生入口，冷重开后核对实际加载保护，再删除十种语言音频 BIN；保留索引 TXT 和原生对焦／快门声音。见 `desktopapp/voicespace.py`、`looktool/voicelock.py`、`looktool/resourceworker.py`。 | 不是删除全部无障碍系统。仅有 `AWAITING_RELOAD` 不证明音频已删，须看具体事务完成字段；新组合流程仍待实机验收。 |
 | 语音恢复 | 用户提供官方 2.01 固件或适用同机原始来源；先完整补回、核对资源，再解除保护。见 `desktopapp/screenreader.py`、`official.py`。 | 不分发原厂语音／固件；空间可能已被竖屏占用，不盲目恢复或重复清理。 |
+| 区域字体（中文） | `chinese_fonts.py` 从用户的 2.01 更新文件补回 `/tmp/images` 三个官方文件；见 `desktopapp/regionfonts.py`、`desktopapp/regionfontsdevice.py` 和 `fonts` 资源类。 | 仅离线验证，实机显示待验收。不改语言标志；界面语言为中文时不要删除这些字体。 |
 | 原生竖屏与独立音效控制 | 独立同 ID 竖屏图像库，机械／电子扬声器音效分别控制。 | 有离线证据，新增组合尚未全部实机验收。 |
 | 启动风险检查 | 原生照片阶段的文件到虚拟地址映射一致性检查，以及加载范围／BSS 检查。 | 合成回归和正常候选离线验证不证明事故根因或启动安全。 |
 
