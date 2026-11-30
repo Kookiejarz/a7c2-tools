@@ -2,7 +2,7 @@
 
 ## Unreleased — Chinese fonts for bodies without /tmp/images (2026-11-30)
 
-- Explain the restart when scrolling to Chinese on Japanese bodies with all languages unlocked: the Simplified/Traditional Chinese fonts live only in `/tmp/images`, which Sony's updater writes but some bodies never received. Add `chinese_fonts.py inspect|restore|remove` to copy the three official files from the user's own 2.01 BODYDATA.DAT with staged, hash-checked writes and full readback. Programs, settings, `/usr` and language flags are unchanged. Version stays 3.11. On one Japanese J1 body the restore read back all three official files and the owner reported that scrolling past Chinese no longer restarts the camera; selecting Chinese, a Chinese cold start and other bodies remain unaccepted.
+- Explain the restart when scrolling to Chinese on Japanese bodies with all languages unlocked: the Simplified/Traditional Chinese fonts live only in `/tmp/images`, which Sony's updater writes but some bodies never received. Add `chinese_fonts.py inspect|restore|remove` to copy the three official files from the user's own 2.01 BODYDATA.DAT with staged, hash-checked writes and full readback. Programs, settings, `/usr` and language flags are unchanged. Version stays 3.11. On one Japanese J1 body the restore read back all three official files and the owner reported that scrolling past Chinese no longer restarts the camera and that the Chinese UI survived a normal power off/on; a battery-removal cold start and other bodies remain unaccepted.
 
 ## 3.11
 
