@@ -4,7 +4,7 @@
 
 官方 2.01 的 `fontlist.dat` 把所有字体放在只读 `/usr`，只有 `FONT_S_CHINESE`、`FONT_T_CHINESE` 指向可写 FAT 工作分区 `nflasha10` 上的 `/tmp/images/MYingHeiC-{GB18030,Big5}-SJ_wIcon.ltt`。libObj 在文字首次需要时才加载字体，`TextRM_loadFont` 失败会触发 `TextRM_ErrNone == err` 断言钩子，程序重启。语言菜单用各语言自己的字体显示名称，所以中文行一滚进屏幕就重启。服务插件 `libsencore.so` 可以删除 `/tmp/images` 下全部字体；Sony 更新程序每次更新都会写入 `0800_appli/tmp/images`（GB18030、Big5 和 `Sony_DI_Icons.ttf`，由 `appli.sum` 校验），不按区域过滤。对一台从未卡刷过的日版 `CX89700_J1`（2.01）只读检查：35 个语言标志全开（PMCA“解锁全部语言”），`/tmp/images` 三个文件都不存在。
 
-`chinese_fonts.py`（`inspect`/`restore`/`remove`）从用户自己的 BODYDATA.DAT 取出这三个文件（`desktopapp/regionfonts.py`），经 `resourceworker` 的 `fonts` 类（`resource_files.c` 的 `RESOURCE_TMP` 构建）写入。每次请求都重新核对 `/tmp` 为可写 `nflasha10`、`/usr` 保持只读（从不 remount）、`/tmp/images` 不是符号链接，需要时创建目录，然后按 1 MiB 分块写暂存文件，整体 SHA-256 一致才发布，并逐个读回。已有内容不同的文件不会被覆盖。`remove` 只撤销同一机身上有记录的 restore，界面语言为中文时拒绝执行。程序、设置和语言标志都不改动。离线原生模拟和真实 2.01 来源提取已通过；实机写入和中文显示尚未验收。选中文之前先滚动确认中文行能显示。
+`chinese_fonts.py`（`inspect`/`restore`/`remove`）从用户自己的 BODYDATA.DAT 取出这三个文件（`desktopapp/regionfonts.py`），经 `resourceworker` 的 `fonts` 类（`resource_files.c` 的 `RESOURCE_TMP` 构建）写入。每次请求都重新核对 `/tmp` 为可写 `nflasha10`、`/usr` 保持只读（从不 remount）、`/tmp/images` 不是符号链接，需要时创建目录，然后按 1 MiB 分块写暂存文件，整体 SHA-256 一致才发布，并逐个读回。已有内容不同的文件不会被覆盖。`remove` 只撤销同一机身上有记录的 restore，界面语言为中文时拒绝执行。程序、设置和语言标志都不改动。离线原生模拟和真实 2.01 来源提取已通过。2026-11-30 同一台 J1 机身完成 `restore`：三个文件读回均为官方 2.01 文件，程序、设置、`/usr` 写入都为 0；机主反馈滚动经过中文行不再重启。界面切换为中文、中文界面冷启动、拍照回放及其他机身尚未验收。选中文之前先滚动确认中文行能显示。
 
 ## 3.11 custom-look migration (2026-11-24)
 
