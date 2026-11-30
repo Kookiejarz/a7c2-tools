@@ -2,6 +2,8 @@
  * Sources and expected digests are compiled from this request's fresh inventory.
  * No file outside that allowlist, its exact staging names and Jiritsu mailbox is
  * accepted. Every mutation requires the reviewed disable guards already loaded.
+ * RESOURCE_TMP builds target Sony's writable /tmp work partition instead of /usr:
+ * /usr must stay read-only and is never remounted.
  */
 #define _init resource_probe_init
 #include "probe.c"
@@ -56,6 +58,26 @@ static i64 mount_state(int ro) {
     return count==1?0:-22;
 }
 static i64 remount(int ro) {i64 v=sc(40,0,(i64)"/usr",0,0xc30UL+(ro?1:0),0,0);return v?v:mount_state(ro);}
+#ifdef RESOURCE_TMP
+static i64 tmp_state(void) {
+    i64 n=read_all("/proc/mounts",mounts,sizeof(mounts));if(n<0)return n;
+    const u8 prefix[]="/dev/nflasha10 /tmp vfat rw,";u32 count=0,len=sizeof(prefix)-1;
+    for(u32 i=0;i+len<=(u32)n;i++)if((!i||mounts[i-1]=='\n')&&equal(mounts+i,prefix,len))count++;
+    return count==1?0:-30;
+}
+static i64 sync_path(const char*path) {
+    i64 fd=op(path,RESOURCE_DIRECTORY);if(fd<0)return fd;
+    i64 v=sc(82,fd,0,0,0,0,0),c=close_fd(&fd);return v?v:c;
+}
+/* An existing directory must be a real one: NOFOLLOW|DIRECTORY rejects a symlink. */
+static i64 directory_state(void) {i64 v=sync_path(resource_directory);return v==-2?0:v;}
+static i64 ensure_directory(void) {
+    i64 v=sc(34,-100,(i64)resource_directory,0755,0,0,0);
+    if(v&&v!=-17)return v;
+    v=sync_path(resource_directory);if(v)return v;
+    return sync_path("/tmp");
+}
+#endif
 static i64 check_guards(void) {
     i64 fd=op("/proc/self/mem",0);if(fd<0)return fd;i64 v=0;
     for(u32 i=0;i<guard_count&&!v;i++) {
@@ -88,10 +110,19 @@ static i64 append_chunk(u32 i) {
     struct Info previous;if(!v){v=inspect(staging[i],&previous);if(v==-2)v=0;}
     if(!v&&((!req.offset&&previous.status!=-2)||(req.offset&&(previous.status||previous.size!=req.offset))))v=-116;
     if(!v&&req.offset&&!equal(previous.hash,req.prefix,32))v=-84;
+#ifdef RESOURCE_TMP
+    /* FAT reports no inode counts; only available blocks bound the write. */
+    if(!v&&!req.offset)v=ensure_directory();
+    if(!v&&!req.offset) {
+        u64 fs[16];v=sc(43,(i64)resource_directory,(i64)fs,0,0,0,0);
+        if(!v&&(!fs[1]||fs[4]*fs[1]<target_sizes[i]+fs[1]))v=-28;
+    }
+#else
     if(!v&&!req.offset) {
         u64 fs[16];v=sc(43,(i64)resource_directory,(i64)fs,0,0,0,0);
         if(!v&&(!fs[1]||fs[4]*fs[1]<target_sizes[i]+fs[1]||!fs[6]))v=-28;
     }
+#endif
     i64 output=-1;
     if(!v)output=op(staging[i],req.offset?RESOURCE_WRITE:RESOURCE_CREATE);
     if(output<0&&!v)v=output;
@@ -124,6 +155,10 @@ __attribute__((visibility("default"))) void _init(void) {
     if(!out.status&&(n!=sizeof(req)||!equal(req.magic,"A7RSQ001",8)||req.reserved||req.mode>4||req.index>=FILE_COUNT))out.status=-22;
     out.mode=req.mode;out.index=req.index;
     if(!out.status)out.status=mount_state(1);
+#ifdef RESOURCE_TMP
+    if(!out.status)out.status=tmp_state();
+    if(!out.status)out.status=directory_state();
+#endif
     if(!out.status)out.status=check_guards();
     for(u32 i=0;i<FILE_COUNT&&!out.status&&!req.mode;i++) {
         i64 v=inspect(paths[i],&out.files[i]);if(v&&v!=-2)out.status=v;
@@ -133,7 +168,9 @@ __attribute__((visibility("default"))) void _init(void) {
     if(!out.status&&req.mode) {
         /* Refuse any target/staging change since this request's fresh inventory. */
         struct Info value;out.status=current(req.index,req.mode==4,&value);
+#ifndef RESOURCE_TMP
         if(!out.status){rw=1;out.status=remount(0);}
+#endif
         if(!out.status&&req.mode==1) {
             if(!deletable[req.index])out.status=-22;
             else if(!out.files[req.index].status)out.status=sc(35,-100,(i64)paths[req.index],0,0,0,0);

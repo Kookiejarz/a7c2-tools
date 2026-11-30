@@ -12,6 +12,8 @@ VOICE_NAMES=tuple(language+suffix for language in ('english','french','german','
 SOUND_NAMES=('custom.txt','custom-shutter.bin','custom-shutter-a.bin','custom-shutter-b.bin',
              '.a7c2-sound-audio.tmp','.a7c2-sound-csv.tmp')
 PORTRAIT_NAMES=tuple(f'image_{i:02d}_23_IPSX.uxc' for i in range(3))
+# Sony 2.01 0800_appli/tmp/images, the writable work partition (see desktopapp.regionfonts).
+FONT_NAMES=('MYingHeiC-GB18030-SJ_wIcon.ltt','MYingHeiC-Big5-SJ_wIcon.ltt','Sony_DI_Icons.ttf')
 INFO=struct.Struct('<qQQ32s')
 REQUEST=struct.Struct('<8sIIQII32s')
 
@@ -20,10 +22,12 @@ def layout(kind):
     if kind=='voice':return '/usr/share/screenreader',VOICE_NAMES
     if kind=='sound':return '/usr/share/avsystemsound',SOUND_NAMES
     if kind=='portrait':return '/usr/share/app',PORTRAIT_NAMES
+    if kind=='fonts':return '/tmp/images',FONT_NAMES
     raise ValueError('Unknown resource namespace')
 
 
 def guards(kind,*,menu=True):
+    if kind=='fonts':return []
     if kind=='portrait':
         import sys
         sys.path.insert(0,str(nativebuild.ROOT/'src/vertical'))
@@ -82,6 +86,7 @@ def build(kind,folder,*,inventory=None,targets=None,zig=None,menu=True):
         'static const u8 target_hashes[][32]={'+','.join(cbytes(bytes.fromhex((targets or {}).get(n,{}).get('sha256','00'*32))) for n in names)+'};',
         'struct Guard {u64 offset;u32 size;const u8 *bytes;};']
     if kind=='portrait':lines.append('#define RESOURCE_PORTRAIT 1')
+    if kind=='fonts':lines.append('#define RESOURCE_TMP 1')
     for i,(at,code) in enumerate(spec):lines.append('static const u8 guard_'+str(i)+'[]='+cbytes(code)+';')
     lines+=['static const struct Guard guards[]={'+','.join('{'+str(at)+'UL,'+str(len(code))+',guard_'+str(i)+'}' for i,(at,code) in enumerate(spec))+'};',
             'static const u32 guard_count='+str(len(spec))+';']
